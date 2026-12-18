@@ -9,6 +9,7 @@ Controles:
 Setas = mover | Enter/Z/Espaço = confirmar | Esc/X = voltar | R = voltar à escolha de times (fim)
 O mouse também funciona nos menus.
 """
+import asyncio
 import os
 import sys
 import json
@@ -19,7 +20,6 @@ import difflib
 from collections import deque
 from functools import lru_cache
 
-import asyncio
 import pygame
 
 LARGURA, ALTURA = 1080, 720
@@ -32,8 +32,8 @@ FATOR_TAMANHO_POKEMON = 1.30
 # Imagem do cenário da batalha
 CAMINHO_FUNDO = os.path.join(BASE, "sprites", "backgrounds", "Forest.png")
 ARQUIVO_CONFIG_INICIO = os.path.join(BASE, "tela_inicial.json")
-MUSICA_MENU = os.path.join(BASE, "sprites", "extras", "menu_music.mp3")
-MUSICA_BATALHA = os.path.join(BASE, "sprites", "extras", "battle_music.mp3")
+MUSICA_MENU = os.path.join(BASE, "sprites", "extras", "menu_music.ogg")
+MUSICA_BATALHA = os.path.join(BASE, "sprites", "extras", "battle_music.ogg")
 _MUSICA_ATUAL = None
 _MUDO = False
 _VOLUME_MUSICA = 0.45
@@ -715,8 +715,8 @@ async def tela_customizar(tela, clock):
     sel = 0
     previas = {n: criar_mon(n, movs, dex) for n in opcoes[1:]}
 
-    def selecionar(linha):
-        escolhido = tela_selecionar_pokemon(
+    async def selecionar(linha):
+        escolhido = await tela_selecionar_pokemon(
             tela, clock, opcoes[1:], opcoes[time[linha - 1]], previas
         )
         if escolhido is not None:
@@ -742,7 +742,7 @@ async def tela_customizar(tela, clock):
                     nome = nome[:-1]
                 elif ev.key == pygame.K_RETURN:
                     if 0 < sel < linha_sprite:
-                        selecionar(sel)
+                        await selecionar(sel)
                     else:
                         salvar = True
             elif ev.type == pygame.TEXTINPUT and sel == 0:
@@ -754,7 +754,7 @@ async def tela_customizar(tela, clock):
                         if i == ultimo:
                             salvar = True
                         elif 0 < i < linha_sprite:
-                            selecionar(i)
+                            await selecionar(i)
                         elif i == linha_sprite and sprites:
                             passo = -1 if ev.pos[0] < r.centerx else 1
                             if sprites:
@@ -2882,7 +2882,7 @@ async def menu_time(tela, clock, titulo, ids, mons, extras=(), voltar=False, con
         await asyncio.sleep(0)
 
 
-def escolher_times(tela, clock, config=None):
+async def escolher_times(tela, clock, config=None):
     """Escolha do treinador do jogador e do rival (escolhido ou aleatório).
     Devolve os ids ou None para retornar à tela inicial."""
     config = config or CONFIG_INICIO_PADRAO
@@ -2891,7 +2891,7 @@ def escolher_times(tela, clock, config=None):
         # recalculado a cada volta porque o treinador customizado pode mudar
         mons = {tid: [criar_mon(n, movs, dex) for n in t["time"]] for tid, t in TREINADORES.items()}
         ids = list(TREINADORES)
-        i = menu_time(tela, clock, "Escolha seu treinador", ids, mons,
+        i = await menu_time(tela, clock, "Escolha seu treinador", ids, mons,
                       extras=[
                           ("Aleatório", "Sorteia um dos times disponíveis"),
                           ("Customizar", "Crie ou edite o seu próprio treinador"),
@@ -2902,12 +2902,12 @@ def escolher_times(tela, clock, config=None):
             id_jogador = ids[i]
         elif i == len(ids):
             id_jogador = random.choice(ids)
-        elif tela_customizar(tela, clock):
+        elif await tela_customizar(tela, clock):
             id_jogador = "custom"
         else:
             continue
         outros = [t for t in ids if t != id_jogador]
-        j = menu_time(tela, clock, "Escolha o treinador rival", outros, mons,
+        j = await menu_time(tela, clock, "Escolha o treinador rival", outros, mons,
                       extras=[("Aleatório", "Sorteia um dos outros treinadores")],
                       voltar=True, config=config)
         if j is None:
@@ -4055,7 +4055,7 @@ Ash Pikachu ; 100	;	100	;	100	;	100	;	100	;	100	;	600	; Eletric	;	152
 # ======================================================================
 # INÍCIO DO JOGO
 # ======================================================================
-def main():
+async def main():
     if sys.platform == "win32":  # evita que o Windows estique a janela (zoom de 125%, 150%...)
         import ctypes
         ctypes.windll.user32.SetProcessDPIAware()
@@ -4071,13 +4071,13 @@ def main():
     config_inicio = carregar_config_inicio()
     tocar_musica_menu()
     while True:
-        escolha = tela_inicial(tela, clock, config_inicio)
+        escolha = await tela_inicial(tela, clock, config_inicio)
         if escolha == "sair":
             break
         if escolha == "personalizar":
-            config_inicio = personalizar_tela_inicial(tela, clock, config_inicio)
+            config_inicio = await personalizar_tela_inicial(tela, clock, config_inicio)
             continue
-        times = escolher_times(tela, clock, config_inicio)
+        times = await escolher_times(tela, clock, config_inicio)
         if times is None:
             continue
         id_jogador, id_rival = times
