@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Batalha Pokémon — jogo de batalhas em Python</title>
+<meta name="description" content="Jogo de batalha Pokémon feito em Python com pygame: 8 treinadores, 151 Pokémon, temas, cenários e dificuldade Difícil.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Hanken+Grotesk:wght@400;500;600&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --noite:#16222e; --noite2:#1f3042; --papel:#f1ead6; --tinta:#232a31;
+  --ouro:#f2c230; --bola:#d8412f; --agua:#5b8def; --folha:#4fae5a; --suave:#a9b8c6;
+  --r:14px;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--noite);color:#eef2f6;font:400 1.05rem/1.6 "Hanken Grotesk",system-ui,sans-serif}
+h1,h2,h3{font-family:"Bricolage Grotesque",sans-serif;line-height:1.05;letter-spacing:-.02em}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--ouro);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+section{padding:88px 0}
+
+/* topo */
+header{position:sticky;top:0;z-index:10;background:rgba(22,34,46,.92);backdrop-filter:blur(8px);border-bottom:1px solid #2c4054}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{display:flex;align-items:center;gap:10px;font:800 1.1rem "Bricolage Grotesque";text-decoration:none}
+.bola{width:22px;height:22px;border-radius:50%;background:linear-gradient(var(--bola) 0 46%,#222 46% 54%,#fff 54%);border:2px solid #222;position:relative}
+.bola::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff;border:2px solid #222}
+nav{display:flex;gap:22px;font-size:.95rem}
+nav a{text-decoration:none;color:var(--suave)}
+nav a:hover{color:#fff}
+
+/* hero */
+.hero{padding:72px 0 96px;background:
+  radial-gradient(900px 400px at 85% 10%,#2d4a63 0,transparent 70%),var(--noite)}
+.hero .wrap{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center}
+.hero h1{font-size:clamp(2.6rem,6vw,4.6rem);font-weight:800}
+.hero p.lead{margin:22px 0 32px;color:var(--suave);font-size:1.2rem;max-width:34ch}
+.botoes{display:flex;gap:14px;flex-wrap:wrap}
+.btn{display:inline-block;padding:14px 24px;border-radius:10px;font-weight:600;text-decoration:none;border:2px solid transparent}
+.btn.p{background:var(--ouro);color:#2a2100}
+.btn.p:hover{background:#ffd34d}
+.btn.s{border-color:#4a6178;color:#fff}
+.btn.s:hover{border-color:var(--ouro)}
+
+/* simulador de batalha */
+.cena{background:linear-gradient(#8fc7e8 0 52%,#6aa84f 52%);border:4px solid #0f1720;border-radius:var(--r);overflow:hidden;font-family:"Pixelify Sans",monospace;color:var(--tinta);box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.campo{position:relative;height:260px}
+.mon{position:absolute;display:flex;flex-direction:column;align-items:center;transition:transform .15s}
+.mon i{display:block;border-radius:50%}
+.mon.rival{right:38px;top:34px}
+.mon.jogador{left:38px;bottom:16px}
+.rival i{width:84px;height:84px;background:radial-gradient(circle at 35% 30%,#ffb35a,#e0661e);box-shadow:0 14px 0 -6px rgba(0,0,0,.2)}
+.jogador i{width:104px;height:104px;background:radial-gradient(circle at 35% 30%,#ffe06a,#f2a81d);box-shadow:0 14px 0 -6px rgba(0,0,0,.2)}
+.mon.bate{transform:translateX(-18px)}
+.mon.jogador.bate{transform:translateX(18px)}
+.mon.cai{transform:translateY(40px);opacity:.25;transition:all .5s}
+.hud{position:absolute;background:var(--papel);border:3px solid #222;border-radius:10px;padding:6px 12px;width:190px;font-size:.95rem}
+.hud b{display:flex;justify-content:space-between;font-weight:700}
+.hp{height:9px;background:#444;border-radius:5px;margin-top:4px;overflow:hidden}
+.hp span{display:block;height:100%;width:100%;background:var(--folha);transition:width .5s,background .5s}
+.hud.r{left:16px;top:20px}
+.hud.j{right:16px;bottom:22px}
+.painel{background:var(--papel);border-top:4px solid #222;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.msg{grid-column:1/-1;min-height:2.6em;font-size:1.05rem;padding:2px 4px}
+.painel button{font:700 1rem "Pixelify Sans",monospace;color:var(--tinta);background:#fff;border:3px solid #222;border-radius:8px;padding:8px;cursor:pointer;text-align:left}
+.painel button:hover:not(:disabled){background:var(--ouro)}
+.painel button:disabled{opacity:.5;cursor:default}
+.painel small{display:block;font-weight:500;opacity:.7}
+.legenda{margin-top:12px;font-size:.9rem;color:var(--suave)}
+
+/* seções */
+.tit{font-size:clamp(2rem,4vw,3rem);margin-bottom:14px}
+.sub{color:var(--suave);max-width:56ch;margin-bottom:44px}
+.faixa{background:var(--noite2)}
+.recursos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px 40px}
+.recursos h3{font-size:1.3rem;margin-bottom:6px}
+.recursos p{color:var(--suave)}
+.recursos div{border-left:4px solid var(--ouro);padding-left:18px}
+.recursos div:nth-child(2){border-color:var(--agua)}
+.recursos div:nth-child(3){border-color:var(--folha)}
+.recursos div:nth-child(4){border-color:var(--bola)}
+
+.treinadores{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.card{background:var(--papel);color:var(--tinta);border-radius:var(--r);padding:20px;border-bottom:6px solid var(--c,var(--ouro))}
+.card h3{font-size:1.5rem;margin-bottom:10px}
+.card ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.card li{font-size:.85rem;background:#fff;border:1px solid #d8cfb4;border-radius:99px;padding:2px 10px}
+
+.passos{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}
+pre{background:#0e161e;border:1px solid #2c4054;border-radius:var(--r);padding:20px;overflow-x:auto;font:500 .95rem/1.7 ui-monospace,Menlo,Consolas,monospace;color:#cfe3f5}
+pre .c{color:#6f8aa3}
+table{width:100%;border-collapse:collapse}
+td{padding:10px 0;border-bottom:1px solid #2c4054}
+td:first-child{width:46%}
+kbd{font:600 .85rem ui-monospace,monospace;background:#0e161e;border:1px solid #4a6178;border-bottom-width:3px;border-radius:6px;padding:2px 8px;margin-right:4px}
+.temas{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:28px}
+.tema{width:150px;border-radius:12px;border:2px solid var(--b);background:var(--f);padding:12px;cursor:pointer;color:var(--t);font:inherit;text-align:left}
+.tema span{display:block;height:34px;border-radius:6px;background:var(--p);border:2px solid var(--b);margin-bottom:8px}
+.tema[aria-pressed=true]{outline:3px solid var(--ouro);outline-offset:3px}
+.tema b{font-family:"Bricolage Grotesque"}
+footer{padding:40px 0;color:var(--suave);font-size:.9rem;border-top:1px solid #2c4054}
+
+@media (max-width:860px){
+  .hero .wrap,.passos{grid-template-columns:1fr}
+  nav{gap:14px;font-size:.85rem}
+  section{padding:64px 0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="logo" href="#topo"><span class="bola"></span>Batalha Pokémon</a>
+    <nav aria-label="Principal">
+      <a href="#recursos">Recursos</a>
+      <a href="#treinadores">Treinadores</a>
+      <a href="#como-jogar">Como jogar</a>
+      <a href="#visual">Visual</a>
+    </nav>
+  </div>
+</header>
+
+<main id="topo">
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Monte seu time e vença o rival.</h1>
+        <p class="lead">Batalhas Pokémon por turnos, feitas em Python com pygame. Escolha entre 8 treinadores e 151 Pokémon.</p>
+        <div class="botoes">
+          <a class="btn p" href="#como-jogar">Começar a jogar</a>
+          <a class="btn s" href="#treinadores">Ver treinadores</a>
+        </div>
+      </div>
+      <div>
+        <div class="cena" id="jogo" aria-label="Demonstração de batalha">
+          <div class="campo">
+            <div class="hud r"><b><span>Pidgeot</span><span>Nv. 50</span></b><div class="hp"><span id="hpR"></span></div></div>
+            <div class="mon rival" id="monR"><i></i></div>
+            <div class="mon jogador" id="monJ"><i></i></div>
+            <div class="hud j"><b><span>Charizard</span><span>Nv. 50</span></b><div class="hp"><span id="hpJ"></span></div></div>
+          </div>
+          <div class="painel">
+            <div class="msg" id="msg" aria-live="polite">O que Charizard vai fazer?</div>
+            <button data-d="26">Lança-chamas<small>Fogo · Especial</small></button>
+            <button data-d="18">Garra de Dragão<small>Dragão · Físico</small></button>
+            <button data-d="34">Voo<small>Voador · Físico</small></button>
+            <button data-d="0" data-cura="1">Descansar<small>Normal · Status</small></button>
+          </div>
+        </div>
+        <p class="legenda">Demonstração simplificada. Clique nos golpes para testar.</p>
+      </div>
+    </div>
+  </div>
+
+  <section id="recursos" class="faixa">
+    <div class="wrap">
+      <h2 class="tit">O que tem no jogo</h2>
+      <p class="sub">Tudo roda em uma janela de 1080×720, com mouse ou teclado.</p>
+      <div class="recursos">
+        <div><h3>151 Pokémon</h3><p>A primeira geração completa, mais o Ash Pikachu, com atributos e tipos da Pokédex do jogo.</p></div>
+        <div><h3>Golpes e status</h3><p>Golpes físicos, especiais e de status. Veneno, paralisia, sono, congelamento e queimadura mudam o rumo da luta.</p></div>
+        <div><h3>Estágios de atributos</h3><p>Aumente ataque, defesa e velocidade, ou reduza precisão e evasão do rival.</p></div>
+        <div><h3>Dois níveis de dificuldade</h3><p>Normal para relaxar, Difícil para quando o rival não perdoa.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="treinadores">
+    <div class="wrap">
+      <h2 class="tit">Escolha seu treinador</h2>
+      <p class="sub">Cada treinador chega com um time de 6 Pokémon. Você também pode criar o seu e salvar.</p>
+      <div class="treinadores" id="listaT"></div>
+    </div>
+  </section>
+
+  <section id="como-jogar" class="faixa">
+    <div class="wrap">
+      <h2 class="tit">Como jogar</h2>
+      <p class="sub">Você precisa de Python e da biblioteca pygame. O arquivo do jogo fica na mesma pasta da pasta <code>sprites</code>.</p>
+      <div class="passos">
+        <pre><span class="c"># 1. instale o pygame</span>
+pip install pygame
+
+<span class="c"># 2. deixe o jogo ao lado da pasta sprites</span>
+<span class="c">#    jogo.py + sprites/</span>
+
+<span class="c"># 3. abra o jogo</span>
+python batalha_pokemon.py</pre>
+        <div>
+          <table>
+            <tr><td><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></td><td>Mover</td></tr>
+            <tr><td><kbd>Enter</kbd><kbd>Z</kbd><kbd>Espaço</kbd></td><td>Confirmar</td></tr>
+            <tr><td><kbd>Esc</kbd><kbd>X</kbd></td><td>Voltar</td></tr>
+            <tr><td><kbd>R</kbd></td><td>Voltar à escolha de times, no fim da batalha</td></tr>
+            <tr><td>Mouse</td><td>Funciona em todos os menus</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="visual">
+    <div class="wrap">
+      <h2 class="tit">Deixe do seu jeito</h2>
+      <p class="sub">Na tela inicial, a opção Personalizar muda o tema dos menus, o fundo e o cenário da batalha. A escolha fica salva para a próxima vez.</p>
+      <div class="temas" id="temas" role="group" aria-label="Temas dos menus"></div>
+      <p><strong>Cenários de batalha:</strong> Forest, Golden Gym, Gym e Snowy Gym.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Projeto de fã feito em Python. Pokémon e seus personagens pertencem à Nintendo, Game Freak e Creatures Inc.</div>
+</footer>
+
+<script>
+const TREINADORES=[
+ ["Red",["Charizard","Blastoise","Venusaur","Pikachu","Snorlax","Lapras"],"#d8412f"],
+ ["Blue",["Blastoise","Pidgeot","Alakazam","Exeggutor","Rhydon","Moltres"],"#5b8def"],
+ ["Leaf",["Venusaur","Arcanine","Vaporeon","Articuno","Kabutops","Beedrill"],"#4fae5a"],
+ ["Ash",["Ash Pikachu","Primeape","Butterfree","Snorlax","Squirtle","Charizard"],"#f2c230"],
+ ["Lance",["Dragonite","Gyarados","Aerodactyl","Charizard","Dragonair","Dragonite"],"#7038f8"],
+ ["Agatha",["Gengar","Haunter","Arbok","Golbat","Hypno","Venomoth"],"#705898"],
+ ["Giovanni",["Mewtwo","Nidoking","Nidoqueen","Exeggutor","Persian","Golem"],"#a08850"],
+ ["Koga",["Arbok","Vileplume","Weezing","Muk","Venomoth","Golbat"],"#a040a0"]
+];
+document.getElementById("listaT").innerHTML=TREINADORES.map(([n,t,c])=>
+ `<article class="card" style="--c:${c}"><h3>${n}</h3><ul>${t.map(p=>`<li>${p}</li>`).join("")}</ul></article>`).join("");
+
+const TEMAS=[
+ ["Escuro","#141822","#232a3a","#5a7093","#eef3fa"],
+ ["Dourado","#3f2c12","#fff8e1","#996a26","#3b2b16"],
+ ["Floresta","#1e3e36","#f3f9eb","#30704e","#20362a"],
+ ["Oceano","#183552","#eef8fc","#28709c","#1c3046"]
+];
+const boxT=document.getElementById("temas");
+boxT.innerHTML=TEMAS.map(([n,f,p,b,t],i)=>
+ `<button class="tema" aria-pressed="${i==0}" style="--f:${f};--p:${p};--b:${b};--t:${t}"><span></span><b>${n}</b></button>`).join("");
+boxT.addEventListener("click",e=>{
+ const b=e.target.closest(".tema"); if(!b) return;
+ boxT.querySelectorAll(".tema").forEach(x=>x.setAttribute("aria-pressed",x===b));
+});
+
+/* demonstração de batalha */
+(()=>{
+ const hpR=document.getElementById("hpR"),hpJ=document.getElementById("hpJ"),
+  msg=document.getElementById("msg"),monR=document.getElementById("monR"),monJ=document.getElementById("monJ"),
+  btns=[...document.querySelectorAll("#jogo .painel button")];
+ let r=100,j=100,ocupado=false;
+ const cor=v=>v>50?"var(--folha)":v>20?"#e8b923":"var(--bola)";
+ function pinta(){
+  hpR.style.width=r+"%";hpR.style.background=cor(r);
+  hpJ.style.width=j+"%";hpJ.style.background=cor(j);
+ }
+ function golpe(el){el.classList.add("bate");setTimeout(()=>el.classList.remove("bate"),160)}
+ function reinicia(){
+  r=j=100;pinta();monR.classList.remove("cai");monJ.classList.remove("cai");
+  msg.textContent="O que Charizard vai fazer?";ocupado=false;btns.forEach(b=>b.disabled=false);
+ }
+ function fim(venceu){
+  btns.forEach(b=>b.disabled=true);
+  (venceu?monR:monJ).classList.add("cai");
+  msg.innerHTML=(venceu?"Pidgeot desmaiou! Você venceu.":"Charizard desmaiou.")+' <button id="de-novo" style="margin-left:6px;padding:2px 10px">Jogar de novo</button>';
+  document.getElementById("de-novo").onclick=reinicia;
+ }
+ btns.forEach(b=>b.addEventListener("click",()=>{
+  if(ocupado)return;ocupado=true;
+  const d=+b.dataset.d;
+  if(b.dataset.cura){
+   j=Math.min(100,j+30);msg.textContent="Charizard descansou e recuperou energia.";
+  }else{
+   golpe(monJ);r=Math.max(0,r-d-Math.round(Math.random()*6));
+   msg.textContent="Charizard usou "+b.firstChild.textContent+"!";
+  }
+  pinta();
+  if(r<=0)return fim(true);
+  setTimeout(()=>{
+   golpe(monR);const dano=10+Math.round(Math.random()*14);
+   j=Math.max(0,j-dano);msg.textContent="Pidgeot usou Ataque de Asa!";pinta();
+   if(j<=0)return fim(false);
+   setTimeout(()=>{msg.textContent="O que Charizard vai fazer?";ocupado=false},700);
+  },900);
+ }));
+ pinta();
+})();
+</script>
+</body>
+</html>
